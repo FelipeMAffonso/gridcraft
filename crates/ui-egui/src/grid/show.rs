@@ -312,6 +312,17 @@ impl<F: Fn(&mut SheetApp, egui::Vec2) -> Geo> ActiveCellVisibility<'_, F> {
                 view.scroll.x -= (area.left() - cr.left()) / geo.z;
             } else if cr.right() > area.right() - 2.0 {
                 view.scroll.x += ((cr.right() - area.right() + 2.0) / geo.z).min(cr.left() - area.left());
+                // WHOLE COLUMNS, AS EXCEL SCROLLS (Prepara's fork, kit #307): a move to the right never leaves
+                // the leftmost column in view cut; the view starts at the next column's own left edge. A target
+                // wider than the view keeps the pixel scroll, so it is still shown from its left.
+                if geo.paper.is_none() {
+                    let base = geo.ci.start(geo.fc);
+                    let left = base + view.scroll.x as f64;
+                    let first = geo.ci.at(left);
+                    if geo.ci.start(first) < left - 1e-6 && first + 1 <= target.col {
+                        view.scroll.x = (geo.ci.start(first + 1) - base) as f32;
+                    }
+                }
             }
         } else if from.is_some_and(|f| f.col >= geo.fc) {
             view.scroll.x = 0.0;
